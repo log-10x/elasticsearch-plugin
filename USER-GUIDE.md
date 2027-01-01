@@ -403,7 +403,7 @@ The decoded field name (`decoded_message` in this example) is what you set as `d
 
 ## Configuration Reference
 
-The plugin configuration file is at `<es-home>/plugins/l1es-plugin/config/l1es.yml`.
+The plugin configuration is in `config/l1es-plugin/l1es.yml` (deb and rpm: `/etc/elasticsearch/l1es-plugin/l1es.yml`).
 
 ### Flags
 
@@ -427,7 +427,7 @@ encoder:
   valueSeperator: ","                # Separator between variable values (standard: ,)
 ```
 
-The defaults match the standard Log10x output format: `~<template-hash>,<val1>,<val2>,...`
+These values match the standard Log10x output format: `~<template-hash>,<val1>,<val2>,...`
 
 ### DML Database Settings
 
@@ -440,7 +440,7 @@ dmldb:
   dmlSizeToSearch: 10000             # Max templates to search per query
 ```
 
-For large template sets (>10,000), increase `dmlSizeToSearch` to avoid missing matches.
+One query matches at most 10,000 templates, the maximum for `dmlSizeToSearch`.
 
 ## Troubleshooting
 

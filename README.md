@@ -154,7 +154,7 @@ With both on:
 
 ### Turn off query rewriting
 
-To use only the explicit `l1es_*` query types, set in `config/l1es.yml`:
+To use only the explicit `l1es_*` query types, set in `config/l1es-plugin/l1es.yml`:
 
 ```yaml
 flags:
@@ -242,7 +242,7 @@ Parameters: `query` (required), `fields`, `type` (best_fields, most_fields, phra
 
 ## Configuration
 
-The plugin configuration is in `config/l1es.yml` inside the plugin directory:
+The plugin configuration is in `config/l1es-plugin/l1es.yml` (deb and rpm: `/etc/elasticsearch/l1es-plugin/l1es.yml`):
 
 ```yaml
 flags:
@@ -267,7 +267,7 @@ dmldb:
   dmlSizeToSearch: 10000             # Max templates to scan per query
 ```
 
-The `encoder` defaults match the standard Log10x output format (`~<hash>,<val1>,<val2>,...`).
+The encoder values above match the standard Log10x output. Keep this file in place: without it, compact events are not recognized.
 
 ## Building from Source
 

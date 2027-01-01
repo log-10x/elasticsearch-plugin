@@ -9,7 +9,7 @@
   - a `$` that follows a `/` in the original text (`"http://$($json.host)"`)
 - `match_phrase` finds a phrase that lies partly or wholly inside a value
 - A word cut between template text and a value (`index.aspx` in `index.$` with the value `aspx?id`) is found by phrase search
-- Hash lookup works for every template hash
+- An event whose template hash ends in a digit and whose first value starts with one is found by its hash
 - User guide: map the compact field with `,` as a break between terms; the loader strips only the line break
 
 ## 1.0.1 (2026-10-25)

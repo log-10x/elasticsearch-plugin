@@ -31,14 +31,9 @@ COPY l1es-plugin-1.0.2.os.2.19.0.zip /tmp/l1es-plugin.zip
 RUN opensearch-plugin install --batch file:///tmp/l1es-plugin.zip
 ```
 
-### 2. Copy the configuration file into place
+### 2. Find the configuration file
 
-From the OpenSearch installation directory:
-
-```bash
-mkdir -p config/l1es-plugin
-cp plugins/l1es-plugin/config/l1es.yml config/l1es-plugin/l1es.yml
-```
+The installer writes `config/l1es-plugin/l1es.yml` (deb and rpm: `/etc/opensearch/l1es-plugin/l1es.yml`).
 
 The options are listed under [Configuration](../README.md#configuration).
 
@@ -80,7 +75,7 @@ Use the [L1ES query types](../README.md#query-types), or set the [`l1es_query_re
 | Plugin file | `l1es-plugin-1.0.2.es.8.17.0.zip` | `l1es-plugin-1.0.2.os.2.19.0.zip` |
 | Install command | `elasticsearch-plugin install` | `opensearch-plugin install` |
 | Base image | `elasticsearch:8.17.0` | `opensearchproject/opensearch:2.19.0` |
-| Config path | `config/l1es-plugin/l1es.yml` (auto-copied) | `config/l1es-plugin/l1es.yml` (copy after install) |
+| Config path | `config/l1es-plugin/l1es.yml` (auto-copied) | `config/l1es-plugin/l1es.yml` (written by the installer) |
 | Query rewriting | On by default | Set a search pipeline |
 | Security | Disable `xpack.security` for testing | Disable security plugin for testing |
 
@@ -113,11 +108,6 @@ docker run -d --name l1es-opensearch \
 docker cp l1es-plugin-1.0.2.os.2.19.0.zip l1es-opensearch:/tmp/
 docker exec l1es-opensearch opensearch-plugin install --batch file:///tmp/l1es-plugin-1.0.2.os.2.19.0.zip
 
-# Copy the configuration file into place
-docker exec l1es-opensearch mkdir -p /usr/share/opensearch/config/l1es-plugin
-docker exec l1es-opensearch cp /usr/share/opensearch/plugins/l1es-plugin/config/l1es.yml \
-  /usr/share/opensearch/config/l1es-plugin/l1es.yml
-
 docker restart l1es-opensearch
 ```
 
@@ -125,7 +115,7 @@ docker restart l1es-opensearch
 
 ### Queries return 0 results
 
-Look in the OpenSearch logs for `Got null settings, falling back to default`. It means `config/l1es-plugin/l1es.yml` is missing. Copy the file as in [step 2](#2-copy-the-configuration-file-into-place) and restart.
+Look in the OpenSearch logs for `Got null settings, falling back to default`. It means `config/l1es-plugin/l1es.yml` is missing. Copy `config/l1es.yml` from the plugin zip to that path and restart.
 
 ### The plugin does not load
 
