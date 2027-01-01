@@ -2,9 +2,9 @@
 
 [![License](https://img.shields.io/badge/License-MIT-blue.svg)](https://opensource.org/licenses/MIT)
 
-Search and query [compact](https://doc.log10x.com/run/transform/#compact) Log10x events directly within Elasticsearch and OpenSearch. This open-source [Log10x](https://www.log10x.com/?utm_source=github&utm_medium=readme&utm_campaign=elasticsearch-plugin&utm_content=hero) plugin expands compact events at query time and rewrites standard `match`, `match_phrase` and `multi_match` queries, so searches of those types, from Kibana or any client, match the original log text while the index [stores the smaller compact form](https://doc.log10x.com/apps/receiver/).
+Store logs in a smaller [compact form](https://doc.log10x.com/run/transform/#compact) in Elasticsearch or OpenSearch and search them as the original text. Kibana `match`, `match_phrase` and `multi_match` queries work without changes.
 
-L1ES is built for Elasticsearch 8.17.0 and OpenSearch 2.19.0. Elasticsearch 9.3 and later store templates natively with the `pattern_text` field type, and no 9.x build of L1ES exists.
+Runs on Elasticsearch 8.17.0 and OpenSearch 2.19.0. Elasticsearch 9.3 and later store templates natively with the `pattern_text` field type.
 
 > **Blog:** [Cutting Elasticsearch log storage roughly in half without changing queries](https://www.log10x.com/blog/cutting-elasticsearch-log-storage/?utm_source=github&utm_medium=readme&utm_campaign=elasticsearch-plugin&utm_content=blog). How Elasticsearch stores fewer bytes and still returns the original log lines.
 
@@ -30,10 +30,10 @@ L1ES stores the templates in an internal index and, at query time:
 3. Decodes each result back to the original log line
 4. Returns the expanded content in a field you specify
 
-Standard Elasticsearch queries see only the compact text and cannot match original content. L1ES bridges this gap in two ways:
+L1ES searches the original content in two ways:
 
 1. **Custom query types** (`l1es_match`, `l1es_match_phrase`, `l1es_multi_match`): explicit queries for compact fields
-2. **Transparent query rewriting**: automatically converts standard `match`, `match_phrase`, and `multi_match` queries to their L1ES equivalents, so Kibana dashboards, saved searches, and KQL queries built on those query types work without changes
+2. **Query rewriting**: standard `match`, `match_phrase` and `multi_match` queries from Kibana work as they are
 
 ## Quick Start
 
@@ -69,7 +69,7 @@ After Elasticsearch starts:
 curl -X POST 'http://localhost:9200/_l1es/setup'
 ```
 
-This creates the internal indices (`l1es_dml` for template storage, `l1es_dml_indices` for field mappings). DML (Data Matching Library) is the internal template lookup engine that maps compact events back to their original structure.
+This creates the internal indices (`l1es_dml` for template storage, `l1es_dml_indices` for field mappings).
 
 ### 4. Load Templates
 
@@ -137,28 +137,24 @@ curl -X POST 'http://localhost:9200/my-logs/_search' \
   }'
 ```
 
-The `fields` parameter is required to trigger the fetch sub-phase that decodes results. The expanded content appears in the `decoded_message` field (or whatever you specified as `dest`).
+Include the source field in `fields` to get the expanded text back. It appears in the `decoded_message` field (or whatever you specified as `dest`).
 
-## Transparent Kibana Support
+## Kibana Support
 
-L1ES can rewrite standard `match`, `match_phrase` and `multi_match` queries so that Kibana dashboards, saved searches, and KQL queries built on those query types work against compact data without changes.
+When `query_rewrite_enabled` is `true` (the default), L1ES converts standard `match`, `match_phrase` and `multi_match` queries to their L1ES equivalents. Queries on fields that are not compact run as standard Elasticsearch queries.
 
-When `query_rewrite_enabled` is `true` (the default), L1ES intercepts incoming search requests and converts standard `match`, `match_phrase`, and `multi_match` queries to their L1ES equivalents. If the target field is not compact, the query falls back to standard Elasticsearch behavior automatically.
+When `source_decoding_enabled` is `true` (the default), L1ES decodes compact fields in `_source` for all search responses on registered indices. Kibana document views, Discover and dashboards display the original log text.
 
-When `source_decoding_enabled` is `true` (the default), L1ES decodes compact fields in `_source` for all search responses on registered indices. Kibana document views, Discover, and dashboards display the original log text instead of the encoded `~hash,val1,val2,...` format.
+With both on:
 
-Together, these two features mean:
+- Discover searches match the original log content, and documents display it
+- Visualizations, filters and saved searches built on those query types work unchanged
+- The KQL query `message: "error" AND message: "database"` matches the original text
+- Alerting rules built on those query types fire on the original log text
 
-- **Kibana Discover**: searches match original log content; documents display expanded text
-- **Kibana dashboards**: visualizations, filters, and saved searches built on those query types work unchanged
-- **KQL queries**: `message: "error" AND message: "database"` matches against expanded content
-- **Alerts**: Kibana alerting rules built on those query types fire on the original log text
+### Turn off query rewriting
 
-For those query types, no changes are needed to index mappings, index patterns, Kibana saved objects, or client applications.
-
-### Disabling Transparent Rewriting
-
-To use only the explicit `l1es_*` query types (e.g., for programmatic access where you control the query DSL), set in `config/l1es.yml`:
+To use only the explicit `l1es_*` query types, set in `config/l1es.yml`:
 
 ```yaml
 flags:
@@ -168,7 +164,7 @@ flags:
 
 ### OpenSearch
 
-On OpenSearch, transparent query rewriting runs as the `l1es_query_rewrite` search request processor in place of an action filter. Create a search pipeline with that processor and set it as the default search pipeline of each registered index:
+On OpenSearch, query rewriting runs in a search pipeline. Create a search pipeline with the `l1es_query_rewrite` processor and set it as the default search pipeline of each registered index:
 
 ```bash
 curl -X PUT 'http://localhost:9200/_search/pipeline/l1es_query_rewrite' \
@@ -179,8 +175,6 @@ curl -X PUT 'http://localhost:9200/my-logs/_settings' \
   -H 'Content-Type: application/json' \
   -d '{"index.search.default_pipeline": "l1es_query_rewrite"}'
 ```
-
-The behavior is otherwise identical.
 
 ## Query Types
 
@@ -257,7 +251,7 @@ flags:
   match_query_enabled: true          # Enable l1es_match
   match_pharse_query_enabled: true   # Enable l1es_match_phrase
   multi_match_query_enabled: true    # Enable l1es_multi_match
-  query_rewrite_enabled: true        # Transparent rewriting of standard queries for Kibana
+  query_rewrite_enabled: true        # Rewrite standard queries for Kibana
   source_decoding_enabled: true      # Decode compact fields in _source responses
 
 encoder:
@@ -273,7 +267,7 @@ dmldb:
   dmlSizeToSearch: 10000             # Max templates to scan per query
 ```
 
-The `encoder` section must match the format produced by your Log10x encoder. The defaults above match the standard Log10x output format (`~<hash>,<val1>,<val2>,...`).
+The `encoder` defaults match the standard Log10x output format (`~<hash>,<val1>,<val2>,...`).
 
 ## Building from Source
 
@@ -313,54 +307,13 @@ docker run -d --name l1es -p 9200:9200 \
   l1es:8.17.0
 ```
 
-## Project Structure
+## Install on OpenSearch
 
-```
-├── build.gradle                     # Build configuration
-├── gradle.properties                # Version numbers
-├── Dockerfile                       # Docker image for ES + plugin
-├── src/main/
-│   ├── config/l1es.yml              # Plugin configuration
-│   ├── resources/
-│   │   └── plugin-descriptor.properties
-│   └── java/
-│       ├── com/log10x/l1es/
-│       │   ├── analysis/            # Tokenization utilities
-│       │   ├── dml/                 # Template storage and lookup
-│       │   ├── fetch/               # Fetch sub-phase (expand results + _source expansion)
-│       │   ├── filter/              # ActionFilter for transparent query rewriting
-│       │   ├── job/                 # Internal ES operations
-│       │   ├── query/               # Custom query types
-│       │   │   ├── match/           # Query builders and query implementations
-│       │   │   ├── predicate/       # Cross-check predicates (AND, phrase)
-│       │   │   └── wrap/            # TwoPhaseIterator wrappers
-│       │   └── util/                # ES and JSON utilities
-│       └── org/elasticsearch/plugin/log10x/
-│           ├── L1esPlugin.java      # Plugin entry point
-│           ├── config/              # Configuration classes
-│           └── handler/             # REST endpoint handlers
-```
-
-## OpenSearch Support
-
-L1ES also supports OpenSearch 2.19.0. The OpenSearch variant is built as a separate Gradle subproject and is functionally identical. See [opensearch/README.md](opensearch/README.md) for OpenSearch-specific instructions.
-
-Build the OpenSearch variant:
-
-```bash
-./gradlew :opensearch:build -x test
-```
-
-The plugin zip is produced at `opensearch/build/distributions/l1es-plugin-1.0.2.os.2.19.0.zip`.
-
-## Compatibility
-
-| L1ES Version | Elasticsearch | OpenSearch | Java | Lucene |
-|-------------|---------------|------------|------|--------|
-| 1.0.2 | 8.17.0 | 2.19.0 | 17+ | 9.12.0 |
+Installing and building on OpenSearch is covered in [opensearch/README.md](opensearch/README.md).
 
 ## Documentation
 
+- [User guide](USER-GUIDE.md): the full walkthrough, with load scripts and troubleshooting
 - [Log10x Documentation](https://doc.log10x.com)
 - [Receiver Documentation](https://doc.log10x.com/apps/receiver/)
 - [Compact & Expand](https://doc.log10x.com/run/transform/#compact)
@@ -369,23 +322,11 @@ The plugin zip is produced at `opensearch/build/distributions/l1es-plugin-1.0.2.
 
 This repository is licensed under the [MIT License](LICENSE).
 
-### The Receiver that writes compact events
-
-This repository holds the Elasticsearch/OpenSearch plugin that expands Log10x compact events at search time. The Log10x Receiver, which writes them, is not in this repository; it runs on the built-in Free tier on up to 10 nodes, with no licence token, and a commercial licence lifts the node count.
-
-| Component | License |
-|-----------|---------|
-| This repository (Elasticsearch/OpenSearch plugin) | MIT (open source) |
-| Log10x Receiver | Free tier on up to 10 nodes; commercial licence above that |
-
-**Get Started:**
-- [Log10x Pricing](https://www.log10x.com/pricing?utm_source=github&utm_medium=readme&utm_campaign=elasticsearch-plugin&utm_content=footer)
-- [Documentation](https://doc.log10x.com)
-- [Contact Sales](mailto:sales@log10x.com)
+The Log10x engine is free on up to 10 nodes with no licence token, and priced per node above that. [Pricing](https://www.log10x.com/pricing)
 
 ## Contributing
 
-Contributions are welcome. Open a pull request against this repository.
+Open a pull request against this repository.
 
 ## Support
 

@@ -1,8 +1,7 @@
 # L1ES version verifier
 
-Check that a built L1ES plugin zip actually works against a given Elasticsearch
-or OpenSearch version. Self-contained: you need **Docker, curl and a plugin zip**,
-nothing else (no repo, no Gradle, no JDK).
+Test an L1ES plugin zip against an Elasticsearch or OpenSearch version. It needs
+Docker, curl and the zip.
 
 The two plugin zips are `l1es-plugin-1.0.2.es.8.17.0.zip` and
 `l1es-plugin-1.0.2.os.2.19.0.zip`, attached to the
@@ -33,8 +32,7 @@ A version with no matching zip in the directory fails as `FAIL (no zip)`.
 Prints a per-version PASS/FAIL summary at the end and exits non-zero if any failed.
 
 It boots each engine in a throwaway container, installs the plugin, runs the
-checks below, prints PASS/FAIL, and tears everything down. Exit code is 0 only
-if every version passed.
+checks below, prints PASS/FAIL, and tears everything down.
 
 Flags: `--keep` (single run only; leave the node up to poke at), `--no-decode`
 (skip the roundtrip), `--fixtures DIR` (point at a different fixture set),
@@ -50,14 +48,10 @@ already answers on that port).
 | registered | `_cat/plugins` lists it | the plugin didn't register |
 | endpoint | `GET /_l1es` answers | the REST/action wiring didn't load |
 | search | a plain match query runs | the query path crashes |
-| **decode** | **the real compact/expand roundtrip works** | the plugin's actual job is broken on this version |
+| decode | the compact and expand round trip works | compact events are not expanded on this version |
 
-The **decode** check is the important one. It uses genuine Log10x sample data
-(`fixtures/`): it loads real templates, indexes real `~hash,value,...` encoded
-events, searches by the *expanded* phrase, and confirms the response contains the
-expanded original JSON (including tokens like `stdout` that only exist after
-decoding). So a green run means the plugin genuinely expands compacted data on
-that engine version, not just that it loads.
+The decode check loads templates and compact events from `fixtures/`, searches by
+the original phrase and confirms the original text comes back.
 
 ## Fixtures
 

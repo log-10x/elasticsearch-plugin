@@ -1,6 +1,6 @@
 # L1ES User Guide
 
-This guide covers the full workflow for using L1ES to search Log10x-compacted data in Elasticsearch 8.17.0.
+Install L1ES, load compact logs and search them in Elasticsearch 8.17.0.
 
 ## Table of Contents
 
@@ -22,8 +22,8 @@ This guide covers the full workflow for using L1ES to search Log10x-compacted da
 
 - Elasticsearch 8.17.0
 - Log10x encoder output:
-  - `templates.json` — one JSON object per line: `{"templateHash":"<hash>","template":"<pattern>"}`
-  - `encoded.log` — one compact event per line: `~<hash>,<value1>,<value2>,...`
+  - `templates.json`: one JSON object per line: `{"templateHash":"<hash>","template":"<pattern>"}`
+  - `encoded.log`: one compact event per line: `~<hash>,<value1>,<value2>,...`
   - The original log file (for verification)
 
 ## Installation
@@ -176,7 +176,7 @@ Index your compact events as standard Elasticsearch documents. The compact text 
 
 ### Map the Compact Field
 
-Values in a compact event are separated by `,`, and the standard analyzer reads two numbers joined by a comma as one term: `10.0.1.14,443` is one term, not `10.0.1.14` and `443`. Create the index with an analyzer that turns `,` into a space before it splits words, so each value is a term of its own and a search for a value, such as an IPv4 address the engine writes as one value, finds it in the compact event:
+Create the index with an analyzer that splits on commas, so each value, such as an IP address, is its own search term:
 
 ```bash
 curl -X PUT 'http://localhost:9200/my-logs' \
@@ -219,9 +219,8 @@ INDEX = "my-logs"
 BATCH_SIZE = 1000
 
 lines = []
-# Encoded lines end at LF only: a value can hold a CR, so do not let Python
-# split lines at CR (newline="\n"), and strip only the LF: a template hash can
-# end with a space, and an event whose template has no value is the hash alone.
+# Split at LF and strip only the LF: a value can contain CR, and a hash can end
+# with a space.
 with open(ENCODED_FILE, 'r', encoding='utf-8', newline='\n') as f:
     for i, line in enumerate(f):
         line = line.rstrip("\n")
@@ -276,7 +275,7 @@ curl -X POST 'http://localhost:9200/my-logs/_search' \
   }'
 ```
 
-**Important:** The `fields` parameter must include the source field to trigger the fetch sub-phase that expands results. Without it, you get hit counts but no expanded content.
+Include the source field in `fields` to get the expanded text back.
 
 ### Token Search with AND Operator
 
@@ -350,8 +349,6 @@ Splits the query text into tokens and searches for events whose expanded content
 | `lenient` | `false` | Ignore format-based errors |
 | `zero_terms_query` | `none` | Behavior when analyzer removes all tokens: `none` or `all` |
 
-For multi-token AND queries (2+ tokens), L1ES uses TwoPhaseIterator cross-checking to verify expanded content.
-
 ### l1es_match_phrase
 
 Searches for the exact phrase (tokens in order) in expanded content.
@@ -399,8 +396,8 @@ When you include `"fields": ["<source_field>"]` in your search request, each hit
 }
 ```
 
-- `_source.message` — the raw compact event (as stored)
-- `fields.decoded_message` — the expanded original event (expanded by L1ES)
+- `_source.message`: the compact event as stored
+- `fields.decoded_message`: the original event, expanded by L1ES
 
 The decoded field name (`decoded_message` in this example) is what you set as `dest` when registering the field mapping.
 
@@ -412,7 +409,7 @@ The plugin configuration file is at `<es-home>/plugins/l1es-plugin/config/l1es.y
 
 ```yaml
 flags:
-  enabled: true                      # Master switch — disables all L1ES functionality
+  enabled: true                      # Master switch for all L1ES functionality
   decoding_enabled: true             # Enable the fetch sub-phase that decodes results
   match_query_enabled: true          # Enable l1es_match query type
   match_pharse_query_enabled: true   # Enable l1es_match_phrase query type
@@ -443,7 +440,7 @@ dmldb:
   dmlSizeToSearch: 10000             # Max templates to search per query
 ```
 
-For large template sets (>10,000), increase `dmlSizeToSearch` to avoid missing matches. This controls the Elasticsearch `size` parameter when querying the template index.
+For large template sets (>10,000), increase `dmlSizeToSearch` to avoid missing matches.
 
 ## Troubleshooting
 
@@ -463,12 +460,12 @@ For large template sets (>10,000), increase `dmlSizeToSearch` to avoid missing m
 
 ### Decoded output has wrong dates or timestamps
 
-This is a known issue in the log10x-decoder-core library related to timezone handling in date template patterns. The expanded content is structurally correct but timestamps may show timezone offsets. This does not affect search accuracy.
+Expanded timestamps can show a different timezone offset. Search results are the same.
 
 ### Too many results for common terms
 
-Single-token queries (one word) bypass the per-event TwoPhaseIterator verification for performance. They match at the template level, which can return events from all templates containing that token. Use multi-token queries or phrase queries for more precise results.
+A one-word query returns every event whose template contains the word. Add a second word or use a phrase to narrow it.
 
 ### Plugin setup fails
 
-Check that Elasticsearch has finished initializing before calling `_l1es/setup`. The plugin needs the cluster to be in a ready state to create indices.
+Wait for Elasticsearch to finish starting, then call `_l1es/setup` again.
